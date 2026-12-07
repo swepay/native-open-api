@@ -171,11 +171,38 @@ public sealed class OpenApiLinter
     /// True when <paramref name="container"/> (a response or requestBody object) carries the
     /// generator's <c>x-no-content: true</c> marker (swepay/native-open-api#58).
     /// </summary>
-    private static bool HasExplicitNoContentMarker(JsonObject container)
+    private static bool HasExplicitNoContentMarker(JsonObject container) =>
+        TryGetBooleanExtension(container, "x-no-content", out var noContent) && noContent;
+
+    /// <summary>
+    /// Reads a boolean <c>x-*</c> extension, accepting the JSON string form a document loaded
+    /// from YAML produces (swepay/native-open-api#60): <see cref="OpenApiDocumentLoaderBase"/>
+    /// converts YAML through <c>YamlDeserializer.Deserialize&lt;object&gt;</c>, which has no
+    /// target type to coerce scalars to, so every scalar — including a <c>true</c>/<c>false</c>
+    /// marker — reaches here as a JSON string instead of a JSON boolean. Only the literal
+    /// words <c>true</c>/<c>false</c> (<see cref="bool.TryParse(string?, out bool)"/>, already
+    /// case-insensitive) are accepted; any other string is treated as "marker absent" rather
+    /// than an opt-out, same as today for an unset extension.
+    /// </summary>
+    private static bool TryGetBooleanExtension(JsonObject container, string key, out bool value)
     {
-        return container["x-no-content"] is JsonValue marker
-            && marker.TryGetValue(out bool noContent)
-            && noContent;
+        if (container[key] is JsonValue marker)
+        {
+            if (marker.TryGetValue(out bool boolValue))
+            {
+                value = boolValue;
+                return true;
+            }
+
+            if (marker.TryGetValue(out string? text) && bool.TryParse(text, out var parsedValue))
+            {
+                value = parsedValue;
+                return true;
+            }
+        }
+
+        value = false;
+        return false;
     }
 
     private void ValidateSensitiveSchemas(string sourceName, JsonNode root, List<string> errors)
