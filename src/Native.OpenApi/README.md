@@ -567,7 +567,9 @@ Checks:
   argument, for a deliberately body-less response such as a `401` documented only by a
   `WWW-Authenticate` header). A missing `content` with **no** marker is always an error — it
   is indistinguishable from a dropped `.Produces<T>()`/`.ProducesProblem()` call, which is
-  exactly the defect this rule exists to catch.
+  exactly the defect this rule exists to catch. The marker is also accepted in the JSON string
+  form (`"true"`/`"True"`) that a document loaded from YAML produces (v1.10.1+) — any other
+  string is treated as marker-absent.
 
 ---
 

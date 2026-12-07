@@ -2,6 +2,31 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.10.1] - 2026-12-07 — `x-no-content` marker honored when the document is loaded from YAML
+
+Closes [swepay/native-open-api#60](https://github.com/swepay/native-open-api/issues/60), raised
+by [swepay/native-guard-backend#172](https://github.com/swepay/native-guard-backend/issues/172)
+(`/userinfo`'s 401/403, body-less by design, still forced into
+`application/problem+json` because the linter kept rejecting the marker).
+
+### Fixed
+
+- **`OpenApiLinter` now accepts the `x-no-content: true` marker on documents loaded from
+  YAML.** `OpenApiDocumentLoaderBase` converts YAML through
+  `YamlDeserializer.Deserialize<object>`, which has no target type to coerce scalars to, so
+  every scalar — including the marker emitted by `.Produces(statusCode)` (#58) — reached the
+  linter as the JSON string `"true"` instead of a JSON boolean, and `ValidateContentSchemas`
+  still reported `content required for ...`. `HasExplicitNoContentMarker` now also accepts the
+  literal words `true`/`false` (case-insensitive) in string form; any other string is treated as
+  "marker absent", same as an unset extension today. The loader's YAML-to-JSON conversion is
+  unchanged — this is a linter-side fix only. Previous tests never caught this because they all
+  built the document directly in JSON (`OpenApiLinterTests`) or exercised only the generator's
+  YAML *output* text, never ran it back through the real loader; new tests
+  (`OpenApiLinterYamlNoContentMarkerTests`) go YAML → `OpenApiDocumentLoaderBase.LoadFromYaml` →
+  `OpenApiLinter`, the actual path generated partials take.
+- Audited every other boolean `x-*` extension read by the linter for the same defect —
+  `x-no-content` is currently the only one, so no other fix was needed.
+
 ## [1.10.0] - 2026-11-25 — typed status-code responses, multi-content-type, no-body, `[JsonPropertyName]`
 
 Closes [swepay/native-open-api#58](https://github.com/swepay/native-open-api/issues/58),
